@@ -1,6 +1,6 @@
 """Paired removal test: same test tracks, with the artist's tracks in / out of training.
 
-Usage: python scripts/mert_artist_removal.py --features mert_selected_layer.npz --splits splits --out results/artist_removal
+Usage: python scripts/mert_artist_removal.py --features mert_layers_sel.npz --splits splits --out results/artist_removal
 """
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

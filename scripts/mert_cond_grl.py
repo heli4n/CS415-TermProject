@@ -6,7 +6,7 @@ Same adapter, artist head, optimiser and lr as the progress report. Two changes:
  2. mode="cond": the artist softmax is restricted to artists of the track's own genre, so the
     reversed gradient carries artist information beyond genre, not genre itself.
 
-Usage: python scripts/mert_cond_grl.py --features mert_selected_layer.npz --splits splits --out results/mert_grl
+Usage: python scripts/mert_cond_grl.py --features mert_layers_sel.npz --splits splits --out results/mert_grl
 Finished runs in <out>/runs.jsonl are skipped, so the script can be restarted.
 """
 import argparse, json, math, os, time
@@ -20,17 +20,22 @@ torch.set_num_threads(1)
 EPOCHS, RAMP, BS = 50, 10, 256
 
 ap=argparse.ArgumentParser(); ap.add_argument("--features",required=True); ap.add_argument("--splits",default="splits"); ap.add_argument("--out",default="results/mert_grl"); ARGS=ap.parse_args()
-d=np.load(ARGS.features); TID=d["track_id"]; X0=d["embedding"].astype(np.float32)
+d=np.load(ARGS.features); TID=d["track_id"]; LAYERS=list(d["layers"]); FEAT=d["embedding"]
+# layer with the best validation macro-F1 on each split (results/mert_layers/layer_probe_all.csv)
+LAYER=dict(artist_0=7,artist_1=6,artist_2=6,random_0=7,random_1=6,random_2=5)
 SP={s:pd.read_csv(f"{ARGS.splits}/{s}.csv").set_index("track_id").loc[TID] for s in ["artist_0","artist_1","artist_2","random_0","random_1","random_2"]}
 G=sorted(SP["artist_0"].genre_top.unique()); y=SP["artist_0"].genre_top.map({g:i for i,g in enumerate(G)}).values
 art=SP["artist_0"].artist_id.values
 
-def train(split,lam,mode,seed):
+def train(split,lam,mode,seed,layer=None,hidden=512,emb=128):
+    X0=FEAT[:,LAYERS.index(layer or LAYER[split])].astype(np.float32)
     torch.manual_seed(seed); np.random.seed(seed)
     part=SP[split].split.values; tr=np.where(part=="training")[0]; va=np.where(part=="validation")[0]
     X=torch.tensor((X0-X0[tr].mean(0))/(X0[tr].std(0)+1e-6)); yt=torch.tensor(y)
-    net=nn.Sequential(nn.Dropout(.1),nn.Linear(768,512),nn.ReLU(),nn.Dropout(.3),nn.Linear(512,128),nn.ReLU())
-    drop=nn.Dropout(.3); fc=nn.Linear(128,8); P=list(net.parameters())+list(fc.parameters())
+    if hidden: net=nn.Sequential(nn.Dropout(.1),nn.Linear(768,hidden),nn.ReLU(),nn.Dropout(.3),nn.Linear(hidden,emb),nn.ReLU())
+    elif emb: net=nn.Sequential(nn.Dropout(.1),nn.Linear(768,emb),nn.ReLU())
+    else: net=nn.Sequential(nn.Identity()); emb=768
+    drop=nn.Dropout(.3); fc=nn.Linear(emb,8); P=list(net.parameters())+list(fc.parameters())
     if lam>0:
         arts=np.unique(art[tr]); m={a:i for i,a in enumerate(arts)}
         ai=torch.tensor([m.get(a,-100) for a in art]); adv=ConditionalArtistHead(128,genre_artist_mask(yt[tr],ai[tr],8,len(arts))) if mode=="cond" else ArtistHead(128,len(arts))
@@ -81,13 +86,13 @@ def evaluate(E,pr,split):
     return dict(test_acc=(p==y[te]).mean(),test_f1=f1_score(y[te],p,average="macro"),gp10=gp,asm=asm,probe=a,probe_within=w,n_art=n)
 
 if __name__=="__main__":
-    cfg=[(s,0.0,"none",sd) for s in ["artist_0","artist_1","artist_2"] for sd in range(3)]
+    cfg=[(s,0.0,"none",sd) for s in SP for sd in range(3)]
     cfg+=[(s,l,m,sd) for sd in range(3) for s in ["artist_0","artist_1","artist_2"] for l in [.1,.3,1.,3.,10.] for m in ["uncond","cond"]]
     os.makedirs(f"{ARGS.out}/runs",exist_ok=True); log=f"{ARGS.out}/runs.jsonl"
     done={(r["split"],r["lam"],r["mode"],r["seed"]) for r in map(json.loads,open(log))} if os.path.exists(log) else set()
     cfg=[c for c in cfg if c not in done]
     out=open(log,"a")
     for c in cfg:
-        t=time.time(); E,pr,b=train(*c); r=dict(split=c[0],lam=c[1],mode=c[2],seed=c[3],val_f1=b[0],val_acc=b[4],best_ep=b[1],**evaluate(E,pr,c[0]),sec=time.time()-t)
+        t=time.time(); E,pr,b=train(*c); r=dict(split=c[0],layer=LAYER[c[0]],lam=c[1],mode=c[2],seed=c[3],val_f1=b[0],val_acc=b[4],best_ep=b[1],**evaluate(E,pr,c[0]),sec=time.time()-t)
         np.savez_compressed(f"{ARGS.out}/runs/{c[0]}_{c[2]}_lam{c[1]:g}_seed{c[3]}.npz",track_id=TID,embedding=E.astype(np.float16),probs=pr.astype(np.float32))
         out.write(json.dumps({k:(float(v) if isinstance(v,np.floating) else v) for k,v in r.items()})+"\n"); out.flush()
