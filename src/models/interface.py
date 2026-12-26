@@ -1,8 +1,7 @@
 """Model interface shared by the baseline/CNN models and the adversarial heads.
 
-DRAFT (ECS-21): written from the ECS-21 spec because the shared
-``embed()/head()`` interface has not been pushed yet. To be moved into
-``docs/data_contract.md`` / replaced by İpek's version once it lands.
+The CNN and the MERT adapter in ``notebooks/`` follow it; see also
+``docs/data_contract.md``.
 
 Every genre model exposes two steps so that extra heads (e.g. the adversarial
 ``ArtistHead``) can be attached to the embedding without touching the model:

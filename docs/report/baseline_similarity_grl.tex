@@ -69,21 +69,28 @@ songs by the same artist; comparing with the unfiltered version
 neighbourhood is really artist neighbourhood.
 
 \paragraph{Artist similarity margin.}
+Let \(T_a\) be the test tracks of artist \(a\) and \(\mathcal{A}\) the artists
+with \(|T_a| \geq 2\). Then
 \begin{equation}
-  \text{ASM} =
-  \underset{i<j,\; a_i = a_j}{\operatorname{mean}}\, s_{ij}
+  \text{ASM} = \frac{1}{|\mathcal{A}|} \sum_{a \in \mathcal{A}} \Bigl(
+  \underset{i<j;\; i,j \in T_a}{\operatorname{mean}}\, s_{ij}
   \;-\;
-  \underset{i<j,\; g_i = g_j,\; a_i \neq a_j}{\operatorname{mean}}\, s_{ij}.
+  \underset{i \in T_a,\; a_j \neq a,\; g_j = g_i}{\operatorname{mean}}\, s_{ij}
+  \Bigr).
   \label{eq:asm}
 \end{equation}
-ASM measures how much closer two tracks by the same artist are than two tracks
-of the same genre by different artists. ASM \(>0\) means the representation
-groups tracks by artist beyond what genre explains; an artist-invariant
-representation should have ASM close to zero.
+ASM measures how much closer an artist's tracks are to each other than to tracks
+of the same genre by different artists. Every artist counts once; averaging over
+pairs would let a few prolific artists decide the value (in the test partition
+of \texttt{artist\_0}, 5 of 88 artists account for 85\% of the same-artist
+pairs). ASM \(>0\) means the representation groups tracks by artist beyond what
+genre explains; an artist-invariant representation should have ASM close to
+zero. Both metrics are computed on test tracks after standardising each
+embedding dimension with training-partition statistics.
 On the mean log-mel vectors (test partition of \texttt{artist\_0}) we obtain
 GP@10 \(=\) \todo{0.xxx} (unfiltered \todo{0.xxx}) and ASM \(=\) \todo{0.xxx};
 for the CNN embeddings GP@10 \(=\) \todo{0.xxx} and ASM \(=\) \todo{0.xxx}.
-% numbers: scripts/similarity_reference.py (log-mel), python -m src.eval.similarity (CNN)
+% numbers: scripts/similarity_all_splits.py (log-mel, CNN and MERT, all six splits)
 \todo{Optional: t-SNE figure from scripts/plot_embeddings.py (ECS-23).}
 
 \subsection{Adversarial artist removal: Gradient Reversal Layer}

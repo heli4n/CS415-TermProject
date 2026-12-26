@@ -13,18 +13,23 @@ With ``filter_artist=False`` only q itself is removed (the usual, artist-leaking
 precision@k), so the gap between the two shows how much "same genre"
 neighbours are really "same artist" neighbours.
 
-ASM (proposal Eq. 3) -- artist similarity margin:
+ASM (proposal Eq. 3) -- artist similarity margin, averaged over artists:
 
-    ASM = mean_{i<j, a_i == a_j} cos(z_i, z_j)
-        - mean_{i<j, g_i == g_j, a_i != a_j} cos(z_i, z_j)
+    ASM(a) = mean_{i<j, a_i == a_j == a} cos(z_i, z_j)
+           - mean_{a_i == a, a_j != a, g_i == g_j} cos(z_i, z_j)
+    ASM    = mean of ASM(a) over artists with at least two tracks
 
-i.e. how much closer two tracks of the same artist are than two tracks of the
-same genre by different artists. Means are taken over unordered pairs (so
-artists with many tracks weigh more). ASM > 0 means the embedding clusters by
-artist beyond what genre explains.
+i.e. how much closer an artist's tracks are to each other than to same-genre
+tracks by other artists. ASM > 0 means the embedding clusters by artist beyond
+what genre explains. Every artist counts once: averaging over pairs instead
+would let a few prolific artists decide the number (in the artist_0 test
+partition, 5 of 88 artists own 85% of the same-artist pairs).
 
-Input file ``embeddings_<partition>.npz`` (DRAFT contract, to be merged into
-``docs/data_contract.md``):
+``scripts/mert_cond_grl.py`` uses the same per-artist average, except that it
+gives all tracks of an artist the genre of the artist's first track. The two
+agree when every artist has one genre; 5-14 test artists per split have more.
+
+Input file ``embeddings_<partition>.npz`` (see ``docs/data_contract.md``):
 
     track_id   int   (N,)
     embedding  float (N, D)
@@ -105,39 +110,42 @@ def genre_precision_at_k(emb: np.ndarray, genres, artists, k: int = 10,
     return float(np.nanmean(per_q))
 
 
-def artist_similarity_margin(emb: np.ndarray, genres, artists,
-                             chunk_size: int = 1024) -> dict:
-    """ASM (Eq. 3) plus its two terms and pair counts."""
+def standardize(emb: np.ndarray, train_mask: np.ndarray) -> np.ndarray:
+    """z-score every dimension with the training tracks' mean and std."""
+    emb, train_mask = np.asarray(emb, dtype=np.float32), np.asarray(train_mask, dtype=bool)
+    _check_lengths(emb, train_mask)
+    if not train_mask.any():
+        raise ValueError("no training tracks: check the partition labels")
+    train = emb[train_mask]
+    return (emb - train.mean(axis=0)) / (train.std(axis=0) + 1e-6)
+
+
+def artist_similarity_margin(emb: np.ndarray, genres, artists) -> dict:
+    """ASM (Eq. 3) plus its two terms, all averaged over artists."""
     genres, artists = np.asarray(genres), np.asarray(artists)
-    n = _check_lengths(emb, genres, artists)
+    _check_lengths(emb, genres, artists)
     x = _l2_normalize(emb)
-    s_same = s_cross = 0.0
-    n_same = n_cross = 0
-
-    for start in range(0, n, chunk_size):
-        stop = min(start + chunk_size, n)
-        sim = x[start:stop] @ x.T
-        upper = np.arange(n)[None, :] > np.arange(start, stop)[:, None]   # i < j
-        same_a = artists[start:stop, None] == artists[None, :]
-        same_g = genres[start:stop, None] == genres[None, :]
-        m_same = upper & same_a
-        m_cross = upper & same_g & ~same_a
-        s_same += sim[m_same].sum()
-        n_same += int(m_same.sum())
-        s_cross += sim[m_cross].sum()
-        n_cross += int(m_cross.sum())
-
-    if n_same == 0:
+    ids, counts = np.unique(artists, return_counts=True)
+    if counts.max() < 2:
         raise ValueError("no same-artist pairs: every artist has a single track")
-    if n_cross == 0:
+
+    same, cross = [], []
+    for a in ids[counts >= 2]:
+        own = np.flatnonzero(artists == a)
+        sim = x[own] @ x.T
+        other = (genres[own, None] == genres[None, :]) & (artists != a)[None, :]
+        if not other.any():
+            continue                        # nobody else in this artist's genre(s)
+        same.append(sim[:, own][np.triu_indices(len(own), 1)].mean())
+        cross.append(sim[other].mean())
+    if not same:
         raise ValueError("no same-genre / different-artist pairs")
-    sim_same, sim_cross = s_same / n_same, s_cross / n_cross
+    sim_same, sim_cross = float(np.mean(same)), float(np.mean(cross))
     return {
-        "asm": float(sim_same - sim_cross),
-        "sim_same_artist": float(sim_same),
-        "sim_same_genre_diff_artist": float(sim_cross),
-        "n_pairs_same_artist": n_same,
-        "n_pairs_same_genre_diff_artist": n_cross,
+        "asm": sim_same - sim_cross,
+        "sim_same_artist": sim_same,
+        "sim_same_genre_diff_artist": sim_cross,
+        "n_artists_asm": len(same),
     }
 
 
