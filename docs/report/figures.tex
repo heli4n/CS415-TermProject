@@ -1,19 +1,7 @@
 % ECS-66 -- report figures. Upload docs/report/figures/ to Overleaf as figures/.
 % Regenerate with: python scripts/make_report_figures.py
+% The method figure is not here because the report already has one.
 % Needs \usepackage{graphicx,booktabs}. In a one-column template use figure instead of figure*.
-
-\begin{figure*}[t]
-  \centering
-  \includegraphics[width=\textwidth]{figures/method.pdf}
-  \caption{Model. A CNN on log-mel spectrograms or a small adapter on frozen MERT
-  features gives a 128-dimensional embedding \(z\). The genre head is trained as
-  usual. The artist head sees \(z\) through a gradient reversal layer, so its
-  gradient reaches the encoder multiplied by \(-\lambda\) and removes artist
-  information. In the conditional variant the artist softmax is restricted to the
-  training artists of the track's own genre, so the adversary does not attack genre
-  itself. Grey: fixed; blue: trained; violet: adversary, used only in training.}
-  \label{fig:method}
-\end{figure*}
 
 \begin{figure*}[t]
   \centering
@@ -21,10 +9,11 @@
   \caption{Effect of the adversary strength \(\lambda\) on MERT with
   artist-disjoint splits, as the change against the model without GRL on the same
   split. Points: mean over three splits with three seeds each; bars: range over the
-  splits. Without GRL: accuracy 58.9\%, artist probe 48.7\%, GP@10 0.455, ASM 0.268.
-  At \(\lambda=3\) plain GRL loses 9.9 points of accuracy and conditional GRL 0.1.
-  Conditional GRL also lowers the artist probe by 9.1 points there, but GP@10 falls
-  by 0.05 and ASM does not improve.}
+  splits. The within-genre artist probe only chooses among artists of the track's own
+  genre. Without GRL: accuracy 58.9\%, within-genre artist probe 48.7\%, GP@10 0.455,
+  ASM 0.268. At \(\lambda=3\) plain GRL loses 9.9 points of accuracy and conditional
+  GRL 0.1. Conditional GRL also lowers the within-genre artist probe by 9.1 points
+  there, but GP@10 falls by 0.05 and ASM does not improve.}
   \label{fig:grl-lambda}
 \end{figure*}
 

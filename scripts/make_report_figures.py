@@ -104,7 +104,7 @@ def save(fig, out_dir: Path, name: str) -> None:
 
 def plot_lambda(results: pd.DataFrame, out_dir: Path) -> None:
     panels = [("test_acc", 100, "Test accuracy\npoints, higher is better"),
-              ("probe_within", 100, "Artist probe within genre\npoints, lower is better"),
+              ("probe_within", 100, "Within-genre artist probe\npoints, lower is better"),
               ("gp10", 1, "GP@10\nhigher is better"), ("asm", 1, "ASM\nlower is better")]
     fig, axes = plt.subplots(1, 4, figsize=(7.0, 2.15), constrained_layout=True)
     for ax, (metric, scale, title) in zip(axes, panels):
