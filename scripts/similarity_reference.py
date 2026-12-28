@@ -6,16 +6,16 @@ z-scored per dimension with *train* statistics, then GP@k and ASM from
 ``src/eval/similarity.py``. Also writes ``embeddings_<partition>_logmel.npz``
 in the contract format so the same file can be fed to the CLI later.
 
-Needs the log-mel cache (ECS-18) and a metadata CSV with one row per track:
-``track_id, genre, artist_id`` and, optionally, a ``split`` column
-(train/val/test). Column names are configurable because the clean metadata /
-split files (Deniz) are not final yet.
+Needs the log-mel cache (ECS-18) and a CSV with one row per track:
+``track_id, genre_top, artist_id`` and, optionally, ``split``
+(training/validation/test), i.e. the ``splits/*.csv`` files of ECS-15. For all
+six splits at once see ``scripts/similarity_all_splits.py``.
 
 Example::
 
     python scripts/similarity_reference.py \
         --cache-dir /content/drive/MyDrive/cs415/cache/logmel \
-        --meta /content/drive/MyDrive/cs415/splits/artist_0.csv \
+        --meta splits/artist_0.csv \
         --partition test --out-dir /content/drive/MyDrive/cs415/results
 """
 
@@ -33,6 +33,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from src.baselines.logmel_logreg import PARTITION_ALIASES  # noqa: E402
 from src.eval import similarity  # noqa: E402
 
 CACHE_FILENAME = "{track_id:06d}.npy"  # same as src/data/audio_config.py (ECS-17)
@@ -59,7 +60,7 @@ def main(argv: list[str] | None = None) -> dict:
     ap.add_argument("--k", type=int, default=10)
     ap.add_argument("--out-dir", type=Path, default=None)
     ap.add_argument("--track-col", default="track_id")
-    ap.add_argument("--genre-col", default="genre")
+    ap.add_argument("--genre-col", default="genre_top")
     ap.add_argument("--artist-col", default="artist_id")
     ap.add_argument("--split-col", default="split")
     args = ap.parse_args(argv)
@@ -74,12 +75,14 @@ def main(argv: list[str] | None = None) -> dict:
         print(f"warning: {(~found).sum()} track(s) have no cache file, dropped", file=sys.stderr)
     meta = meta[found].reset_index(drop=True)
 
-    train = (meta[args.split_col] == "train").to_numpy() if has_split else np.ones(len(meta), bool)
-    mu, sd = vecs[train].mean(axis=0), vecs[train].std(axis=0) + 1e-8
-    z = (vecs - mu) / sd
+    part = meta[args.split_col].replace(PARTITION_ALIASES).to_numpy() if has_split else None
+    train = part == "train" if has_split else np.ones(len(meta), bool)
+    z = similarity.standardize(vecs, train)
 
-    sel = np.ones(len(meta), bool) if args.partition == "all" else \
-        (meta[args.split_col] == args.partition).to_numpy()
+    wanted = PARTITION_ALIASES.get(args.partition, args.partition)
+    sel = np.ones(len(meta), bool) if wanted == "all" else part == wanted
+    if not sel.any():
+        ap.error(f"no tracks in partition '{args.partition}' of {args.meta}")
     data = {
         "track_id": meta[args.track_col].to_numpy()[sel],
         "embedding": z[sel],

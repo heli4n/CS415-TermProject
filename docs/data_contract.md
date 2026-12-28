@@ -1,8 +1,6 @@
 # Data contract (draft)
 
-> Draft started in ECS-17. Covers only the files produced so far; other sections
-> (clean_tracks.csv, splits, embeddings, `embed()/head()`) get added in their own PRs.
-> Final version to be confirmed with the decisions from ECS-34.
+> Draft started in ECS-17, extended in ECS-67.
 
 ## Log-mel cache — `cache/logmel/{track_id:06d}.npy`
 
@@ -30,3 +28,31 @@ Written by the same script, used by the data audit (ECS-14) to exclude tracks.
 | `reason` | `unreadable` (decode error / non-finite output) or `short` (< `MIN_DURATION_S`) |
 | `duration_s` | decoded duration, empty if unreadable |
 | `error` | exception message for `unreadable` |
+
+## Tracks and splits — `clean_tracks.csv`, `splits/{random,artist}_{0,1,2}.csv`
+
+Written by ECS-14 and ECS-15; one row per track, 7994 tracks. Columns: `track_id`,
+`genre_top`, `artist_id`, `album_id`, `split`, with `split` in
+`training` / `validation` / `test`. `scripts/check_splits.py` checks the split files.
+
+## Embeddings of a run
+
+Written by the notebooks and `scripts/mert_cond_grl.py` as `<run>/emb.npz` or `<run>.npz`.
+
+| key | shape | meaning |
+|---|---|---|
+| `track_id` | `(N,)` int | **all** tracks, not only test |
+| `embedding` | `(N, D)` float16 | output of `embed()`, not normalised |
+
+`<run>` is `{split}_{mode}_lam{λ}_seed{k}`, e.g. `artist_0_cond_lam3_seed1`, with `mode` in
+`none` / `uncond` / `cond`. `scripts/similarity_all_splits.py` reads these files, adds genre,
+artist and partition from the split CSV and z-scores with the training tracks.
+
+`python -m src.eval.similarity` and `scripts/plot_embeddings.py` take a file for a single
+partition instead, `embeddings_<partition>.npz`, with `genre` and `artist_id` `(N,)` as extra
+keys. They use the vectors as they are, so z-score them first.
+
+## Model interface
+
+The CNN and the MERT adapter in `notebooks/` have `embed(x) -> (B, D)`,
+`head(z) -> (B, n_genres)` and `embed_dim`; see `src/models/interface.py`.

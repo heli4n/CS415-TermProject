@@ -98,21 +98,75 @@ def asm_set():
 
 
 def test_asm_hand_computed(asm_set):
-    # same artist:              (0,1)=0.6  (3,4)=0             -> mean 0.3
-    # same genre, diff artist:  (0,2)=0  (1,2)=0.8  (3,5)=-1  (4,5)=0 -> mean -0.05
+    # artist 1: own (0,1)=0.6; other Rock (0,2)=0 (1,2)=0.8        -> 0.6 - 0.4  =  0.2
+    # artist 3: own (3,4)=0;   other Pop  (3,5)=-1 (4,5)=0         -> 0 - (-0.5) =  0.5
     res = sim.artist_similarity_margin(*asm_set)
     assert res["sim_same_artist"] == pytest.approx(0.3)
     assert res["sim_same_genre_diff_artist"] == pytest.approx(-0.05)
     assert res["asm"] == pytest.approx(0.35)
-    assert res["n_pairs_same_artist"] == 2
-    assert res["n_pairs_same_genre_diff_artist"] == 4
+    assert res["n_artists_asm"] == 2
 
 
-def test_asm_invariant_to_order_scale_and_chunking(asm_set):
+def test_asm_counts_every_artist_once():
+    # artist 1: three identical tracks -> own 1, other (1+0)/2 -> +0.5
+    # artist 2: two orthogonal tracks  -> own 0, other (1+0)/2 -> -0.5
+    # Averaging over pairs would give 3/4 - 1/2 = 0.25 instead of 0.
+    emb = np.array([[1, 0], [1, 0], [1, 0], [1, 0], [0, 1]], dtype=float)
+    res = sim.artist_similarity_margin(emb, ["R"] * 5, [1, 1, 1, 2, 2])
+    assert res["asm"] == pytest.approx(0.0)
+
+
+def test_asm_uses_each_tracks_own_genre():
+    # artist 1 has a Rock and a Pop track: only (0,2) and (1,3) are same-genre pairs
+    emb = np.array([[1, 0], [0, 1], [1, 0], [0, -1]], dtype=float)
+    res = sim.artist_similarity_margin(emb, ["R", "P", "R", "P"], [1, 1, 2, 3])
+    assert res["sim_same_genre_diff_artist"] == pytest.approx((1 - 1) / 2)
+    assert res["n_artists_asm"] == 1
+
+
+def test_asm_invariant_to_order_and_scale(asm_set):
     emb, g, a = asm_set
     perm = np.array([5, 2, 0, 4, 1, 3])
-    res = sim.artist_similarity_margin(emb[perm] * 4.0, g[perm], a[perm], chunk_size=4)
+    res = sim.artist_similarity_margin(emb[perm] * 4.0, g[perm], a[perm])
     assert res["asm"] == pytest.approx(0.35)
+
+
+def mert_sim(E, y, art, tr, te):
+    """``sim`` from scripts/mert_cond_grl.py (that script parses argv on import)."""
+    Z = ((E - E[tr].mean(0)) / (E[tr].std(0) + 1e-6))[te]
+    g, a = y[te], art[te]
+    Z /= np.linalg.norm(Z, axis=1, keepdims=True)
+    S = Z @ Z.T
+    T = S.copy()
+    T[a[:, None] == a[None]] = -9
+    top = np.argsort(-T, 1)[:, :10]
+    v = []
+    for k in np.unique(a):
+        i = np.where(a == k)[0]
+        if len(i) < 2:
+            continue
+        j = np.where((g == g[i[0]]) & (a != k))[0]
+        v.append(S[np.ix_(i, i)][np.triu_indices(len(i), 1)].mean() - S[np.ix_(i, j)].mean())
+    return (g[top] == g[:, None]).mean(), float(np.mean(v))
+
+
+def test_matches_the_mert_script_for_single_genre_artists():
+    rng = np.random.default_rng(0)
+    art = rng.integers(0, 60, 400)
+    y = art % 4                                        # one genre per artist
+    E = (rng.normal(size=(60, 16))[art] + rng.normal(size=(400, 16))).astype(np.float32)
+    te = np.arange(400) < 150
+    gp, asm = mert_sim(E, y, art, ~te, te)
+    z = sim.standardize(E, ~te)[te]
+    assert sim.genre_precision_at_k(z, y[te], art[te], 10) == pytest.approx(gp, abs=1e-6)
+    assert sim.artist_similarity_margin(z, y[te], art[te])["asm"] == pytest.approx(asm, abs=1e-5)
+
+
+def test_standardize_uses_training_tracks_only():
+    emb = np.array([[0.0], [2.0], [100.0]])
+    np.testing.assert_allclose(sim.standardize(emb, [True, True, False]), [[-1], [1], [99]], rtol=1e-5)
+    with pytest.raises(ValueError, match="no training tracks"):
+        sim.standardize(emb, [False] * 3)
 
 
 def test_asm_errors_without_pairs():
