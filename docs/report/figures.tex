@@ -1,0 +1,43 @@
+% ECS-66 -- report figures. Upload docs/report/figures/ to Overleaf as figures/.
+% Regenerate with: python scripts/make_report_figures.py
+% The method figure is not here because the report already has one.
+% Needs \usepackage{graphicx,booktabs}. In a one-column template use figure instead of figure*.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/grl_lambda.pdf}
+  \caption{Effect of the adversary strength \(\lambda\) on MERT with
+  artist-disjoint splits, as the change against the model without GRL on the same
+  split. Points: mean over three splits with three seeds each; bars: range over the
+  splits. The within-genre artist probe only chooses among artists of the track's own
+  genre. Without GRL: accuracy 58.9\%, within-genre artist probe 48.7\%, GP@10 0.455,
+  ASM 0.268. At \(\lambda=3\) plain GRL loses 9.9 points of accuracy and conditional
+  GRL 0.1. Conditional GRL also lowers the within-genre artist probe by 9.1 points
+  there, but GP@10 falls by 0.05 and ASM does not improve.}
+  \label{fig:grl-lambda}
+\end{figure*}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/confusion.pdf}
+  \caption{Confusion matrix of MERT without GRL on unseen artists, in percent of the
+  true genre (three artist-disjoint splits, three seeds). Hip-Hop is the easiest
+  genre (81\%). Pop is the hardest (37\%) and is most often taken for Rock.}
+  \label{fig:confusion}
+\end{figure}
+
+\begin{table}[t]
+  \centering
+  \input{figures/prediction_examples}
+  \caption{Example test tracks (FMA track ids) for MERT on the artist-disjoint
+  splits, without GRL and with conditional GRL (\(\lambda=3\)). Only tracks on which
+  all three seeds agree are counted, out of 2283 split--track pairs; the examples
+  are drawn at random from each group.}
+  \label{tab:examples}
+\end{table}
+
+% For the text, from the artist-removal test (results/artist_removal):
+% Of 2033 test tracks whose artist also has training tracks, 66 are classified
+% correctly by all three seeds only while the artist's other tracks are in the
+% training set; for 1 track it is the other way round. Removing as many tracks of
+% other artists changes none of the 66.
