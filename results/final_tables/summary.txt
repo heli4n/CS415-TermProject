@@ -1,0 +1,56 @@
+
+Accuracy / macro-F1 (%), mean over seeds
+         model    split  seeds  acc  acc_sd   f1
+  Log-mel + LR random_0      1 48.9     NaN 48.2
+  Log-mel + LR artist_0      1 39.5     NaN 38.5
+  Log-mel + LR random_1      1 46.9     NaN 45.7
+  Log-mel + LR artist_1      1 47.1     NaN 46.6
+  Log-mel + LR random_2      1 49.5     NaN 48.3
+  Log-mel + LR artist_2      1 43.4     NaN 42.3
+           CNN random_0      3 66.2     0.7 65.0
+           CNN artist_0      3 56.1     0.4 55.6
+           CNN random_1      3 66.8     0.5 65.8
+           CNN artist_1      3 64.7     0.9 63.5
+           CNN random_2      3 66.7     0.9 65.7
+           CNN artist_2      3 59.5     0.7 57.9
+MERT + adapter random_0      3 68.6     0.7 68.5
+MERT + adapter artist_0      3 55.8     1.3 55.7
+MERT + adapter random_1      3 71.3     0.4 71.0
+MERT + adapter artist_1      3 60.6     0.3 60.6
+MERT + adapter random_2      3 70.1     1.1 69.8
+MERT + adapter artist_2      3 60.1     1.1 58.7
+
+Gap random - artist-disjoint (points) [95% CI, artists and seeds resampled]
+  Log-mel + LR    0: +9.4 [-1.5, 19.2]
+  Log-mel + LR    1: -0.3 [-8.8, 7.8]
+  Log-mel + LR    2: +6.1 [-1.6, 13.6]
+  Log-mel + LR    mean: +5.1 [-0.2, 9.9]
+  CNN             0: +10.1 [-1.4, 20.0]
+  CNN             1: +2.2 [-6.5, 11.0]
+  CNN             2: +7.2 [-0.4, 14.8]
+  CNN             mean: +6.5 [1.0, 11.5]
+  MERT + adapter  0: +12.7 [1.6, 22.5]
+  MERT + adapter  1: +10.7 [2.0, 18.6]
+  MERT + adapter  2: +10.0 [2.6, 17.3]
+  MERT + adapter  mean: +11.1 [5.9, 16.1]
+  CNN gap - MERT gap: -4.7 [-7.7, -1.6]
+
+CNN vs MERT on the same test set (exact McNemar, same seed number)
+  random_0 seed 0: only CNN right 69, only MERT right 81, p = 0.369
+  random_0 seed 1: only CNN right 65, only MERT right 97, p = 0.015
+  random_0 seed 2: only CNN right 69, only MERT right 83, p = 0.292
+  artist_0 seed 0: only CNN right 91, only MERT right 85, p = 0.706
+  artist_0 seed 1: only CNN right 88, only MERT right 95, p = 0.657
+  artist_0 seed 2: only CNN right 94, only MERT right 87, p = 0.656
+  random_1 seed 0: only CNN right 63, only MERT right 100, p = 0.005
+  random_1 seed 1: only CNN right 56, only MERT right 91, p = 0.005
+  random_1 seed 2: only CNN right 64, only MERT right 99, p = 0.008
+  artist_1 seed 0: only CNN right 96, only MERT right 62, p = 0.008
+  artist_1 seed 1: only CNN right 79, only MERT right 57, p = 0.071
+  artist_1 seed 2: only CNN right 99, only MERT right 59, p = 0.002
+  random_2 seed 0: only CNN right 54, only MERT right 92, p = 0.002
+  random_2 seed 1: only CNN right 63, only MERT right 91, p = 0.029
+  random_2 seed 2: only CNN right 65, only MERT right 80, p = 0.245
+  artist_2 seed 0: only CNN right 58, only MERT right 72, p = 0.254
+  artist_2 seed 1: only CNN right 64, only MERT right 70, p = 0.666
+  artist_2 seed 2: only CNN right 76, only MERT right 68, p = 0.560
